@@ -1,0 +1,315 @@
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const scoreText = document.getElementById("score");
+const bestText = document.getElementById("best");
+const startBtn = document.getElementById("startBtn");
+
+let bird;
+let box;
+let coins;
+
+let score = 0;
+let best = 0;
+let gameRunning = false;
+let animationId = null;
+
+let currentSymbol = "★";
+const symbols = ["★", "◆", "✦", "✚"];
+
+const gravity = 0.35;
+const jump = -6;
+
+// Reset Game
+function resetGame() {
+
+    bird = {
+        x: 80,
+        y: 200,
+        radius: 15,
+        velocity: 0
+    };
+
+    box = {
+        x: 380,
+        y: 250,
+        size: 35,
+        speed: 4
+    };
+
+    coins = [
+        { x: 450, y: 150, collected: false },
+        { x: 650, y: 300, collected: false },
+        { x: 850, y: 200, collected: false }
+    ];
+
+    score = 0;
+    scoreText.textContent = score;
+}
+
+// Draw Bird
+function drawBird() {
+
+    ctx.save();
+
+    // Bird animation
+    const wing = Math.sin(Date.now() / 100) * 4;
+
+    ctx.font = "32px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    // Bird emoji
+    ctx.translate(bird.x, bird.y);
+    ctx.rotate(bird.velocity * 0.04);
+    ctx.scale(-1,1);
+
+    ctx.fillText("🕊️", 0, wing);
+
+    ctx.restore();
+}
+
+// Draw Magic Box
+function drawBox() {
+
+    ctx.save();
+
+    ctx.shadowColor = "#ff00ff";
+    ctx.shadowBlur = 20;
+
+    ctx.fillStyle = "#b026ff";
+
+    ctx.fillRect(
+        box.x,
+        box.y,
+        box.size,
+        box.size
+    );
+
+    ctx.restore();
+
+    ctx.fillStyle = "white";
+    ctx.font = "22px Arial";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+        currentSymbol,
+        box.x + box.size / 2,
+        box.y + 25
+    );
+
+    ctx.textAlign = "left";
+}
+
+// Draw Coins
+function drawCoins() {
+
+    coins.forEach(coin => {
+
+        if (coin.collected) return;
+
+        ctx.beginPath();
+        ctx.arc(coin.x, coin.y, 10, 0, Math.PI * 2);
+
+        ctx.fillStyle = "gold";
+        ctx.fill();
+
+        ctx.strokeStyle = "#e69500";
+        ctx.stroke();
+
+        ctx.fillStyle = "white";
+        ctx.font = "12px Arial";
+
+        ctx.fillText("$", coin.x - 4, coin.y + 4);
+    });
+}
+
+// Update Game
+function update() {
+
+    if (!gameRunning) return;
+
+    // Bird movement
+    bird.velocity += gravity;
+    bird.y += bird.velocity;
+
+    // Magic Box movement
+    box.x -= box.speed;
+
+    if (box.x + box.size < 0) {
+
+        box.x = canvas.width + 100;
+
+        box.y = 50 + Math.random() *
+        (canvas.height - box.size - 100);
+
+        currentSymbol =
+        symbols[Math.floor(Math.random() * symbols.length)];
+    }
+
+    // Bird and Box collision
+    const closestX = Math.max(
+        box.x,
+        Math.min(bird.x, box.x + box.size)
+    );
+
+    const closestY = Math.max(
+        box.y,
+        Math.min(bird.y, box.y + box.size)
+    );
+
+    const dx = bird.x - closestX;
+    const dy = bird.y - closestY;
+
+    if (dx * dx + dy * dy <
+        bird.radius * bird.radius) {
+
+        endGame();
+        return;
+    }
+
+    // Coin movement
+    coins.forEach(coin => {
+
+        coin.x -= 2;
+
+        if (coin.x < -20) {
+
+            coin.x = canvas.width + 100;
+            coin.y = 70 + Math.random() * 350;
+            coin.collected = false;
+        }
+
+        const dx = bird.x - coin.x;
+        const dy = bird.y - coin.y;
+
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        if (!coin.collected &&
+            distance < bird.radius + 10) {
+
+            coin.collected = true;
+            score += 10;
+
+            scoreText.textContent = score;
+        }
+    });
+
+    // Ground collision
+    if (
+        bird.y + bird.radius >= canvas.height - 12 ||
+        bird.y - bird.radius <= 0
+    ) {
+        endGame();
+    }
+}
+
+// Draw Game
+function draw() {
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    drawBox();
+    drawCoins();
+    drawBird();
+
+    // Ground
+    ctx.fillStyle = "#228b22";
+
+    ctx.fillRect(
+        0,
+        canvas.height - 12,
+        canvas.width,
+        12
+    );
+}
+
+// Game Loop
+function gameLoop() {
+
+    update();
+
+    if (!gameRunning) return;
+
+    draw();
+
+    animationId = requestAnimationFrame(gameLoop);
+}
+
+// Bird Jump
+function flap() {
+
+    if (!gameRunning) return;
+
+    bird.velocity = jump;
+}
+
+// Start Game
+function startGame() {
+
+    if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+    }
+
+    resetGame();
+
+    currentSymbol = "★";
+    gameRunning = true;
+
+    startBtn.textContent = "Restart Game";
+
+    draw();
+    gameLoop();
+}
+
+// Game Over
+function endGame() {
+
+    gameRunning = false;
+
+    if (score > best) {
+
+        best = score;
+        bestText.textContent = best;
+    }
+
+    draw();
+
+    ctx.fillStyle = "#111";
+    ctx.textAlign = "center";
+    ctx.font = "30px Arial";
+
+    ctx.fillText("GAME OVER", 180, 250);
+
+    ctx.font = "18px Arial";
+
+    ctx.fillText(
+        "Score: " + score,
+        180,
+        285
+    );
+
+    ctx.textAlign = "left";
+
+    startBtn.textContent = "Play Again";
+
+    animationId = null;
+}
+
+// Controls
+canvas.addEventListener("pointerdown", flap);
+
+document.addEventListener("keydown", function(event) {
+
+    if (event.code === "Space") {
+
+        event.preventDefault();
+        flap();
+    }
+});
+
+startBtn.addEventListener("click", startGame);
+
+// Initial Screen
+resetGame();
+draw();
